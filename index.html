@@ -55,7 +55,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
  <div id="worldtab" class="content"><div id="worldinfo"></div></div>
  <div id="dynasty" class="content"><div id="dynastyinfo"></div></div>
 </section>
-<div id="modal"><div id="modalbox"><h2>Založ svůj rod</h2><p>Jsi vůdce kočovného kmene. Založ dynastii a vybuduj stát, který přežije celé generace.</p><input id="dynastyname" value="Nový Rod" maxlength="28" placeholder="Jméno dynastie"><input id="rulername" value="Karel" maxlength="22" placeholder="Jméno vládce"><button id="start">ZALOŽIT STÁT</button><div id="help">Tip: klepni na vlastní jednotku a potom na mapu, kam se má přesunout.</div></div></div>
+<div id="modal"><div id="modalbox"><h2>Založ svůj rod</h2><p>Jsi vůdce kočovného kmene. Založ dynastii a vybuduj stát, který přežije celé generace.</p><input id="dynastyname" value="Nový Rod" maxlength="28" placeholder="Jméno dynastie"><input id="rulername" value="Karel" maxlength="22" placeholder="Jméno vládce"><button id="start" type="button" onclick="if(window.startDynasty){window.startDynasty()}else{document.getElementById('help').textContent='Chyba: herní skript se nespustil.'}">ZALOŽIT STÁT</button><div id="help">Tip: klepni na vlastní jednotku a potom na mapu, kam se má přesunout.</div></div></div>
 <script>
 (()=>{
 'use strict';
