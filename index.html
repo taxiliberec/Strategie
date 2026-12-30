@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a120b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Věk říší">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<title>Věk říší: Dynastie</title>
+<style>
+:root{--bg:#17110b;--panel:#281c12;--panel2:#120d08;--border:#604725;--gold:#d8b34a;--text:#eadbb8;--muted:#a59678;--red:#b94135;--green:#528b58;--blue:#477db3}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:Georgia,serif;touch-action:pan-y}
+#topbar{height:58px;display:flex;align-items:center;gap:clamp(7px,2vw,18px);padding:6px 10px;background:linear-gradient(#21170e,#130d08);border-bottom:2px solid var(--border);overflow-x:auto;white-space:nowrap;position:relative;z-index:3}
+.res{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:bold}.res b{color:var(--gold)}
+#ruler{margin-left:auto;color:var(--gold);font-size:12px;min-width:max-content}
+#game{height:calc(100dvh - 298px);min-height:180px;position:relative;background:#263321;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#100b08eF;border:1px solid var(--gold);padding:8px 14px;border-radius:4px;font-size:12px;z-index:5;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
+#bottom{height:240px;background:linear-gradient(var(--panel),#100a06);border-top:2px solid var(--border);display:flex;flex-direction:column}
+.tabs{display:flex;height:42px;background:var(--panel2);flex-shrink:0}.tab{flex:1;border:0;border-right:1px solid #342619;background:transparent;color:#9e9077;font: bold 11px Georgia;padding:5px 2px}.tab.active{color:var(--gold);background:#392818;border-bottom:2px solid var(--gold)}
+.content{display:none;overflow-y:auto;padding:10px;height:198px}.content.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.action{min-height:62px;background:#3a291b;color:var(--text);border:1px solid #6b512e;border-radius:4px;padding:7px 4px;font:12px Georgia;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.action:active{background:#59402a}.action:disabled{opacity:.42;filter:grayscale(1)}
+.cost{font:10px Arial;color:#c5b48e}
+.card{background:#17100b;border:1px solid #51402a;border-radius:4px;padding:9px;margin-bottom:8px;font-size:12px;line-height:1.5}
+.card h3{color:var(--gold);font-size:14px;margin-bottom:4px}
+.smallbtn{background:#4b3520;color:var(--text);border:1px solid #806036;border-radius:3px;padding:6px 9px;margin:4px 4px 0 0;font:11px Georgia}
+.good{color:#77c77d}.bad{color:#e47b6d}
+#modal{position:absolute;inset:0;background:#000b;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px}
+#modalbox{width:min(360px,100%);background:#21160d;border:2px solid var(--gold);padding:20px;text-align:center;box-shadow:0 10px 40px #000}
+#modal h2{color:var(--gold);margin-bottom:10px}#modal p{font-size:13px;line-height:1.5;margin-bottom:12px}
+#modal input{width:100%;padding:10px;margin:5px 0;background:#0c0805;color:white;border:1px solid #75572e;font:14px Georgia}
+#start{width:100%;padding:12px;background:var(--gold);color:#17100a;border:0;font-weight:bold;margin-top:8px}
+#help{font-size:11px;color:var(--muted);margin-top:7px}
+@media(min-width:700px){#game{height:calc(100dvh - 280px)}#bottom{height:222px}.content{height:180px}.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header id="topbar">
+ <div class="res">💰 <b id="gold">200</b></div><div class="res">🪵 <b id="wood">200</b></div><div class="res">⛏ <b id="stone">100</b></div><div class="res">🍖 <b id="food">300</b></div><div class="res">👥 <b id="pop">2/10</b></div>
+ <div id="ruler">Bez vládce</div>
+</header>
+<main id="game"><canvas id="world"></canvas><div id="toast"></div></main>
+<section id="bottom">
+ <nav class="tabs">
+  <button class="tab active" data-tab="build">🏗 Stavba</button><button class="tab" data-tab="army">⚔ Armáda</button><button class="tab" data-tab="worldtab">🌍 Svět</button><button class="tab" data-tab="dynasty">👑 Rod</button>
+ </nav>
+ <div id="build" class="content active"><div class="grid" id="buildgrid"></div></div>
+ <div id="army" class="content"><div class="grid" id="armygrid"></div></div>
+ <div id="worldtab" class="content"><div id="worldinfo"></div></div>
+ <div id="dynasty" class="content"><div id="dynastyinfo"></div></div>
+</section>
+<div id="modal"><div id="modalbox"><h2>Založ svůj rod</h2><p>Jsi vůdce kočovného kmene. Založ dynastii a vybuduj stát, který přežije celé generace.</p><input id="dynastyname" value="Nový Rod" maxlength="28" placeholder="Jméno dynastie"><input id="rulername" value="Karel" maxlength="22" placeholder="Jméno vládce"><button id="start">ZALOŽIT STÁT</button><div id="help">Tip: klepni na vlastní jednotku a potom na mapu, kam se má přesunout.</div></div></div>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const W=3000, TILE=100;
+const defs={
+ town:{label:'Radnice',emoji:'🏰',kind:'building',hp:700,w:76,h:76,cost:{wood:100,stone:50},pop:10},
+ house:{label:'Dům',emoji:'🏠',kind:'building',hp:180,w:42,h:42,cost:{wood:35},pop:5},
+ farm:{label:'Farma',emoji:'🌾',kind:'building',hp:150,w:48,h:42,cost:{wood:40},income:{food:1.5}},
+ lumber:{label:'Dřevorubecký tábor',emoji:'🪓',kind:'building',hp:180,w:48,h:42,cost:{wood:35},income:{wood:1.1}},
+ mine:{label:'Kamenolom',emoji:'⛏️',kind:'building',hp:180,w:48,h:42,cost:{wood:40},income:{stone:0.8}},
+ barracks:{label:'Kasárna',emoji:'⚔️',kind:'building',hp:300,w:58,h:52,cost:{wood:60,stone:25}},
+ wall:{label:'Hradba',emoji:'🧱',kind:'building',hp:400,w:38,h:18,cost:{wood:12,stone:8}},
+ peasant:{label:'Sedlák',emoji:'👨‍🌾',kind:'unit',hp:45,atk:3,speed:62,size:9,cost:{food:25}},
+ militia:{label:'Pěšák',emoji:'🗡️',kind:'unit',hp:85,atk:11,speed:55,size:10,cost:{food:35,wood:10}},
+ archer:{label:'Lučištník',emoji:'🏹',kind:'unit',hp:65,atk:13,range:125,speed:48,size:9,cost:{food:40,wood:25}},
+ knight:{label:'Rytíř',emoji:'🐎',kind:'unit',hp:150,atk:22,range:24,speed:78,size:12,cost:{food:55,gold:45}}
+};
+const s={res:{gold:200,wood:200,stone:100,food:300},entities:[],selected:[],camera:{x:1500,y:1500,zoom:1},running:false,day:1,year:1,season:0,acc:0,drag:null,placing:null,playerName:'Karel',dynasty:'Nový Rod',rulerAge:25,heir:'—',stability:82,relations:{kingdom:'neutral'},toastTimer:null};
+let id=1;
+function entity(key,x,y,owner='player'){const d=defs[key];const e={id:id++,key,x,y,owner,hp:d.hp||d.hp===0?d.hp:100,maxHp:d.hp||100,target:null,attackCd:0,anim:Math.random()*6};s.entities.push(e);return e}
+function initWorld(){
+ entity('town',1500,1500);entity('peasant',1555,1510);entity('peasant',1450,1530);
+ // Okolní suroviny a cizí sídla
+ for(let i=0;i<95;i++){let x=180+Math.random()*2640,y=180+Math.random()*2640;if(Math.hypot(x-1500,y-1500)<210)continue;let r=Math.random();if(r<.62)entity('tree',x,y,'nature');else if(r<.83)entity('rock',x,y,'nature');else entity('berry',x,y,'nature')}
+ entity('enemyTown',650,650,'neighbor');entity('enemyTown',2400,2250,'neighbor');
+ for(let i=0;i<5;i++)entity('militia',650+(Math.random()-.5)*100,730+(Math.random()-.5)*100,'neighbor');
+}
+function addResource(k,n){s.res[k]=Math.max(0,s.res[k]+n)}
+function canPay(cost){return Object.entries(cost||{}).every(([k,v])=>s.res[k]>=v)}
+function pay(cost){for(const [k,v] of Object.entries(cost||{}))addResource(k,-v)}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;clearTimeout(s.toastTimer);s.toastTimer=setTimeout(()=>el.style.opacity=0,1900)}
+function owned(key){return s.entities.filter(e=>e.owner==='player'&&e.key===key)}
+function population(){return ownedUnits().length}
+function ownedUnits(){return s.entities.filter(e=>e.owner==='player'&&defs[e.key]?.kind==='unit')}
+function popMax(){return 5+owned('town').length*5+owned('house').length*5}
+function build(key){const d=defs[key];if(!canPay(d.cost)){toast('Nedostatek surovin.');return}if(population()>=popMax()&&d.kind==='unit'){toast('Nedostatek obytné kapacity.');return}
+ if(!owned('town').length){toast('Nejdříve potřebuješ radnici.');return}
+ s.placing=key;toast('Vyber místo na mapě pro stavbu.');switchTab('build')}
+function train(key){const d=defs[key];if(!owned('barracks').length&&key!=='peasant'){toast('K výcviku této jednotky potřebuješ kasárna.');return}if(population()>=popMax()){toast('Nedostatek obytné kapacity.');return}if(!canPay(d.cost)){toast('Nedostatek surovin.');return}pay(d.cost);const b=owned(key==='peasant'?'town':'barracks')[0];entity(key,b.x+Math.random()*35-17,b.y+65,'player');toast('Jednotka vycvičena.');refresh()}
+function place(x,y){const key=s.placing,d=defs[key];if(!key)return;if(!canPay(d.cost)){toast('Nedostatek surovin.');s.placing=null;return}if(s.entities.some(e=>Math.hypot(e.x-x,e.y-y)<(e.key==='tree'||e.key==='rock'?30:55))){toast('Na tomto místě nelze stavět.');return}pay(d.cost);entity(key,x,y);s.placing=null;toast(d.label+' postaven.');refresh()}
+function switchTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('.content').forEach(c=>c.classList.toggle('active',c.id===name))}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+function makeButtons(){
+ const bg=document.getElementById('buildgrid'),ag=document.getElementById('armygrid');
+ const buildKeys=['town','house','farm','lumber','mine','barracks','wall'];
+ bg.innerHTML=buildKeys.map(k=>{let d=defs[k];return `<button class="action" data-build="${k}">${d.emoji} ${d.label}<span class="cost">${costText(d.cost)}</span></button>`}).join('');
+ const armyKeys=['peasant','militia','archer','knight'];
+ ag.innerHTML=armyKeys.map(k=>{let d=defs[k];return `<button class="action" data-train="${k}">${d.emoji} ${d.label}<span class="cost">${costText(d.cost)}</span></button>`}).join('');
+ bg.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>build(b.dataset.build));
+ ag.querySelectorAll('[data-train]').forEach(b=>b.onclick=()=>train(b.dataset.train));
+}
+function costText(c){return Object.entries(c).map(([k,v])=>({gold:'💰',wood:'🪵',stone:'⛏️',food:'🍖'}[k]+v)).join(' ')}
+function refresh(){
+ for(const k of ['gold','wood','stone','food'])document.getElementById(k).textContent=Math.floor(s.res[k]);
+ document.getElementById('pop').textContent=population()+'/'+popMax();
+ document.getElementById('ruler').textContent=s.playerName+' · '+s.dynasty;
+ document.getElementById('dynastyinfo').innerHTML=`<div class="card"><h3>👑 ${s.dynasty}</h3>Vládce: <b>${s.playerName}</b><br>Věk vládce: ${s.rulerAge} let<br>Následník: ${s.heir}<br>Stabilita: ${s.stability}%<br>Rok vlády: ${s.year}</div><button class="smallbtn" id="marry">💍 Najít partnera (50 💰)</button><button class="smallbtn" id="feast">🍷 Hostina (100 🍖)</button><button class="smallbtn" id="tax">📜 Vybrat daně</button>`;
+ document.getElementById('marry').onclick=marry;document.getElementById('feast').onclick=feast;document.getElementById('tax').onclick=()=>{addResource('gold',45);s.stability=Math.max(0,s.stability-4);toast('Vybral jsi daně: +45 zlata, stabilita -4.');refresh()};
+ document.getElementById('worldinfo').innerHTML=`<div class="card"><h3>🌍 Diplomatické vztahy</h3><b>Sousední království</b><br>Vztahy: <span class="${s.relations.kingdom==='war'?'bad':'good'}">${s.relations.kingdom==='war'?'VÁLKA':s.relations.kingdom==='peace'?'MÍR':'NEUTRÁLNÍ'}</span><br><span style="color:#a59678">Sousední města jsou na mapě označena červeně.</span><br><button class="smallbtn" id="peace">Uzavřít mír (100 💰)</button><button class="smallbtn" id="war">Vyhlásit válku</button></div><div class="card">Rok ${s.year} · Den ${s.day}<br>Na mapě můžeš vybírat jednotky a zadávat jim pohyb. Nepřátelské jednotky se brání, pokud se přiblížíš.</div>`;
+ document.getElementById('peace').onclick=()=>{if(s.relations.kingdom==='war'&&s.res.gold>=100){addResource('gold',-100);s.relations.kingdom='peace';s.stability=Math.min(100,s.stability+8);toast('Mír byl uzavřen.')}else toast(s.relations.kingdom==='war'?'Potřebuješ 100 zlata.':'Nejsi ve válce.');refresh()};
+ document.getElementById('war').onclick=()=>{s.relations.kingdom='war';toast('Vyhlásil jsi válku sousednímu království.');refresh()};
+}
+function marry(){if(s.res.gold<50){toast('Potřebuješ 50 zlata.');return}if(s.heir!=='—'){toast('Tvůj rod už má následníka.');return}addResource('gold',-50);s.heir='Václav';s.stability=Math.min(100,s.stability+5);toast('Sňatek byl uzavřen. Narodil se následník Václav.');refresh()}
+function feast(){if(s.res.food<100){toast('Potřebuješ 100 jídla.');return}addResource('food',-100);s.stability=Math.min(100,s.stability+12);toast('Hostina posílila věrnost lidu.');refresh()}
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(r.width*d);canvas.height=Math.floor(r.height*d);ctx.setTransform(d,0,0,d,0,0)}
+window.addEventListener('resize',resize);
+function screen(x,y){const w=canvas.clientWidth,h=canvas.clientHeight;return{x:(x-s.camera.x)*s.camera.zoom+w/2,y:(y-s.camera.y)*s.camera.zoom+h/2}}
+function world(x,y){const w=canvas.clientWidth,h=canvas.clientHeight;return{x:(x-w/2)/s.camera.zoom+s.camera.x,y:(y-h/2)/s.camera.zoom+s.camera.y}}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);ctx.fillStyle='#263521';ctx.fillRect(0,0,w,h);
+ // terrain grid
+ const left=s.camera.x-w/2/s.camera.zoom,top=s.camera.y-h/2/s.camera.zoom;
+ const step=100*s.camera.zoom;ctx.strokeStyle='#34452c';ctx.lineWidth=1;
+ for(let x=(-((left%100)+100)%100)*s.camera.zoom+w/2%step;x<w;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+ for(let y=(-((top%100)+100)%100)*s.camera.zoom+h/2%step;y<h;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ // soft patches
+ for(const e of s.entities){if(!['tree','rock','berry'].includes(e.key))continue;let p=screen(e.x,e.y);if(p.x<-30||p.y<-30||p.x>w+30||p.y>h+30)continue;ctx.save();ctx.translate(p.x,p.y);ctx.scale(s.camera.zoom,s.camera.zoom);
+ if(e.key==='tree'){ctx.fillStyle='#493522';ctx.fillRect(-4,1,8,18);ctx.fillStyle='#1d4b28';ctx.beginPath();ctx.arc(0,-5,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#32643a';ctx.beginPath();ctx.arc(-6,-10,8,0,Math.PI*2);ctx.fill()}
+ if(e.key==='rock'){ctx.fillStyle='#77776b';ctx.beginPath();ctx.moveTo(-14,7);ctx.lineTo(-8,-10);ctx.lineTo(5,-15);ctx.lineTo(15,3);ctx.lineTo(8,12);ctx.closePath();ctx.fill()}
+ if(e.key==='berry'){ctx.fillStyle='#315b2d';ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a43d3d';ctx.beginPath();ctx.arc(-4,-2,3,0,Math.PI*2);ctx.arc(4,3,3,0,Math.PI*2);ctx.fill()}
+ ctx.restore()}
+ for(const e of s.entities){if(['tree','rock','berry'].includes(e.key))continue;let p=screen(e.x,e.y);if(p.x<-90||p.y<-90||p.x>w+90||p.y>h+90)continue;ctx.save();ctx.translate(p.x,p.y);ctx.scale(s.camera.zoom,s.camera.zoom);
+ const d=defs[e.key],sel=s.selected.includes(e);if(sel){ctx.strokeStyle='#a8ef54';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,13,d?.size?d.size+9:32,8,0,0,Math.PI*2);ctx.stroke()}
+ if(d?.kind==='unit'){ctx.fillStyle=e.owner==='player'?'#477db3':'#bd4438';ctx.beginPath();ctx.arc(0,0,d.size,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d9c49b';ctx.fillRect(-3,-d.size-5,6,5);if(e.key==='archer'){ctx.strokeStyle='#e2d4ad';ctx.lineWidth=2;ctx.beginPath();ctx.arc(5,0,7,-1,1);ctx.stroke()}else{ctx.strokeStyle='#aaa';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(15,-9);ctx.stroke()}}
+ else if(e.key==='town'||e.key==='enemyTown'){ctx.fillStyle=e.owner==='player'?'#765039':'#71352f';ctx.fillRect(-34,-30,68,60);ctx.fillStyle='#9b7952';ctx.beginPath();ctx.moveTo(-40,-30);ctx.lineTo(0,-57);ctx.lineTo(40,-30);ctx.fill();ctx.fillStyle=e.owner==='player'?'#d8b34a':'#d94a3f';ctx.fillRect(5,-52,17,10);ctx.fillStyle='#21160d';ctx.fillRect(-8,8,16,22)}
+ else if(e.key==='wall'){ctx.fillStyle='#8c806e';ctx.fillRect(-20,-8,40,16)}
+ else{ctx.fillStyle=e.key==='farm'?'#b18b36':e.key==='lumber'?'#65442c':e.key==='mine'?'#77766b':e.key==='barracks'?'#66503b':'#805b3b';ctx.fillRect(-d.w/2,-d.h/2,d.w,d.h);ctx.fillStyle='#ad8a57';ctx.fillRect(-d.w/2,-d.h/2-7,d.w,10);ctx.fillStyle='#24180e';ctx.fillRect(-7,2,14,d.h/2)}
+ if(e.hp<e.maxHp){ctx.fillStyle='#3b1715';ctx.fillRect(-18,-d?.size-15||-45,36,4);ctx.fillStyle='#65b45b';ctx.fillRect(-18,-(d?.size||25)-15,36*Math.max(0,e.hp/e.maxHp),4)}
+ ctx.restore()}
+ // selected action marker
+ if(s.placing){ctx.fillStyle='#f0d36a';ctx.font='12px Georgia';ctx.fillText('Vyber místo pro stavbu: '+defs[s.placing].label,10,h-12)}
+}
+function moveEntity(e,dt){if(!e.target)return;let dx=e.target.x-e.x,dy=e.target.y-e.y,dist=Math.hypot(dx,dy);if(dist<5){e.target=null;return}let d=defs[e.key];e.x+=dx/dist*(d.speed||40)*dt;e.y+=dy/dist*(d.speed||40)*dt}
+function update(dt){
+ if(!s.running)return;s.acc+=dt;
+ if(s.acc>=1){s.acc-=1;s.day++;if(s.day>30){s.day=1;s.year++;s.rulerAge++;if(s.rulerAge>=60&&s.heir!=='—'){s.playerName=s.heir;s.heir='—';s.rulerAge=25;s.stability=Math.max(30,s.stability-10);toast('Nastoupil nový vládce: '+s.playerName)}else if(s.rulerAge>=75){s.rulerAge=25;toast('Vládce zemřel. Rodina hledá nástupce.')} } }
+ // Passive production
+ let food=0,wood=0,stone=0;owned('farm').forEach(()=>food+=.42);owned('lumber').forEach(()=>wood+=.3);owned('mine').forEach(()=>stone+=.22);
+ addResource('food',dt*(.7+food));addResource('wood',dt*wood);addResource('stone',dt*stone);
+ // upkeep
+ if(Math.floor(s.day)%5===0&&Math.abs((s.day%1))<.03&&population())addResource('food',-population()*.5*dt);
+ // units and combat
+ for(const e of s.entities){if(defs[e.key]?.kind!=='unit')continue;moveEntity(e,dt);if(e.owner==='neighbor'&&s.relations.kingdom!=='war')continue;
+ let enemies=s.entities.filter(t=>t.owner!==e.owner&&t.owner!=='nature'&&Math.hypot(t.x-e.x,t.y-e.y)<(defs[e.key].range||26)+20);
+ if(enemies.length){let t=enemies[0];e.attackCd-=dt;if(e.attackCd<=0){t.hp-=defs[e.key].atk;e.attackCd=1.05;if(t.hp<=0){if(t.owner==='player')toast('Jedna z tvých jednotek padla!');s.entities=s.entities.filter(x=>x!==t);s.selected=s.selected.filter(x=>x!==t)}}}else if(e.owner==='neighbor'&&s.relations.kingdom==='war'&&!e.target){let p=ownedUnits().sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];if(p&&Math.hypot(p.x-e.x,p.y-e.y)<500)e.target={x:p.x,y:p.y}}}
+ }
+ if(s.relations.kingdom==='war'&&Math.random()<dt*.002){s.stability=Math.max(0,s.stability-.1)}
+ refresh();
+}
+let last=performance.now();function loop(now){let dt=Math.min((now-last)/1000,.05);last=now;update(dt);draw();requestAnimationFrame(loop)}
+let pointer=null;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};});
+canvas.addEventListener('pointermove',e=>{if(!pointer)return;let dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>5)pointer.moved=true;if(pointer.moved){s.camera.x-=dx/s.camera.zoom;s.camera.y-=dy/s.camera.zoom}pointer.lastX=e.clientX;pointer.lastY=e.clientY});
+canvas.addEventListener('pointerup',e=>{if(!pointer)return;let moved=pointer.moved;pointer=null;if(moved)return;const rect=canvas.getBoundingClientRect(),p=world(e.clientX-rect.left,e.clientY-rect.top);if(s.placing){place(p.x,p.y);return}
+ let hit=s.entities.slice().reverse().find(a=>Math.hypot(a.x-p.x,a.y-p.y)<(defs[a.key]?.size||a.key==='tree'?22:38));
+ if(hit&&hit.owner==='player'&&defs[hit.key]?.kind==='unit'){if(!e.shiftKey)s.selected=[];if(!s.selected.includes(hit))s.selected.push(hit);toast('Vybráno: '+defs[hit.key].label)}
+ else if(hit&&hit.owner==='neighbor'){toast(s.relations.kingdom==='war'?'Nepřátelské území. Vydej rozkaz k útoku.':'Sousední království. V záložce Svět můžeš jednat.')}
+ else if(s.selected.length){s.selected.forEach(u=>u.target={x:p.x,y:p.y});toast('Jednotky dostaly rozkaz k pohybu.')}
+ else{s.selected=[]}
+});
+canvas.addEventListener('wheel',e=>{e.preventDefault();s.camera.zoom=Math.max(.55,Math.min(2.1,s.camera.zoom*(e.deltaY<0?1.1:.9)))},{passive:false});
+document.getElementById('start').onclick=()=>{s.dynasty=document.getElementById('dynastyname').value.trim()||'Nový Rod';s.playerName=document.getElementById('rulername').value.trim()||'Karel';s.running=true;document.getElementById('modal').style.display='none';refresh();toast('Tvá dynastie začíná. Vybuduj své království!')};
+makeButtons();initWorld();resize();refresh();requestAnimationFrame(loop);
+})();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("PWA offline cache unavailable",err)));}</script>
+</body>
+</html>
