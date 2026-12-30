@@ -182,7 +182,11 @@ canvas.addEventListener('pointerup',e=>{if(!pointer)return;let moved=pointer.mov
  else{s.selected=[]}
 });
 canvas.addEventListener('wheel',e=>{e.preventDefault();s.camera.zoom=Math.max(.55,Math.min(2.1,s.camera.zoom*(e.deltaY<0?1.1:.9)))},{passive:false});
-document.getElementById('start').onclick=()=>{s.dynasty=document.getElementById('dynastyname').value.trim()||'Nový Rod';s.playerName=document.getElementById('rulername').value.trim()||'Karel';s.running=true;document.getElementById('modal').style.display='none';refresh();toast('Tvá dynastie začíná. Vybuduj své království!')};
+function startGame(){if(s.running)return;try{s.dynasty=document.getElementById('dynastyname').value.trim()||'Nový Rod';s.playerName=document.getElementById('rulername').value.trim()||'Karel';s.running=true;document.getElementById('modal').style.display='none';refresh();toast('Tvá dynastie začíná. Vybuduj své království!')}catch(err){s.running=false;document.getElementById('modal').style.display='flex';document.getElementById('help').textContent='Chyba při spuštění: '+(err&&err.message?err.message:String(err));console.error(err)}}
+window.startDynasty=startGame;
+const startButton=document.getElementById('start');
+startButton.addEventListener('click',startGame);
+startButton.addEventListener('pointerup',startGame);
 makeButtons();initWorld();resize();refresh();requestAnimationFrame(loop);
 })();
 </script>
