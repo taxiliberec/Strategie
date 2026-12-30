@@ -191,5 +191,22 @@ makeButtons();initWorld();resize();refresh();requestAnimationFrame(loop);
 })();
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("PWA offline cache unavailable",err)));}</script>
+
+<script>
+(function(){
+  var b=document.getElementById('start');
+  if(!b)return;
+  b.addEventListener('click',function(){
+    if(typeof window.startDynasty!=='function'){
+      var h=document.getElementById('help');
+      if(h)h.textContent='CHYBA: Hlavní skript hry se nespustil. Obnov stránku; pokud chyba zůstane, je problém v JavaScriptu hry.';
+    }
+  });
+  window.addEventListener('error',function(e){
+    var h=document.getElementById('help');
+    if(h)h.textContent='CHYBA JAVASCRIPTU: '+(e.message||'Neznámá chyba');
+  });
+})();
+</script>
 </body>
 </html>
